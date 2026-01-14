@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fraud Monitor - Interactive Fraud Detection Map</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <header class="dashboard-header">
+        <h1>Fraud Monitor</h1>
+        <div class="header-info">
+            <span id="last-updated">Loading...</span>
+            <button onclick="refreshAllData()" class="refresh-btn">Refresh</button>
+        </div>
+    </header>
+
+    <!-- Breaking News Ticker - HIDDEN -->
+    <div class="news-ticker" style="display: none;">
+        <div class="ticker-label">BREAKING</div>
+        <div class="ticker-wrapper">
+            <div class="ticker-content" id="news-ticker-content">
+                Loading latest fraud alerts...
+            </div>
+        </div>
+    </div>
+
+    <!-- Featured Cases Section - HIDDEN -->
+    <section class="featured-cases-section" style="display: none;">
+        <div class="featured-cases-header">
+            <h2>Major Fraud Cases</h2>
+            <span class="featured-cases-subtitle">High-profile cases that expose systemic vulnerabilities</span>
+        </div>
+        <div class="featured-cases-grid" id="featured-cases-grid">
+            <!-- Featured cases populated by JS -->
+        </div>
+    </section>
+
+    <!-- Interactive Map Controls -->
+    <section class="map-controls" id="map-controls">
+        <!-- View Mode Toggle -->
+        <div class="view-mode-toggle">
+            <span class="control-label">VIEW MODE:</span>
+            <div class="toggle-buttons">
+                <button class="toggle-btn active" data-view="location">
+                    📍 By Location
+                </button>
+                <button class="toggle-btn" data-view="industry">
+                    💼 By Industry
+                </button>
+            </div>
+        </div>
+
+        <!-- Metrics Toggle -->
+        <div class="metrics-toggle">
+            <span class="control-label">METRIC:</span>
+            <div class="metric-buttons">
+                <button class="metric-btn active" data-metric="amount">
+                    $ Amount
+                </button>
+                <button class="metric-btn" data-metric="cases">
+                    # Cases
+                </button>
+                <button class="metric-btn" data-metric="per-capita">
+                    Per Capita
+                </button>
+                <button class="metric-btn" data-metric="trend">
+                    📈 Trend
+                </button>
+            </div>
+        </div>
+
+        <!-- Industry Filters -->
+        <div class="industry-filters">
+            <span class="control-label">INDUSTRIES:</span>
+            <div class="filter-chips">
+                <button class="filter-chip active" data-industry="all">All</button>
+                <button class="filter-chip" data-industry="financial_services">💰 Finance</button>
+                <button class="filter-chip" data-industry="healthcare">🏥 Healthcare</button>
+                <button class="filter-chip" data-industry="cryptocurrency">₿ Crypto</button>
+                <button class="filter-chip" data-industry="government">🏛️ Gov</button>
+                <button class="filter-chip" data-industry="technology">💻 Tech</button>
+                <button class="filter-chip" data-industry="retail_ecommerce">🛒 Retail</button>
+                <button class="filter-chip" data-industry="real_estate">🏠 RE</button>
+                <button class="filter-chip" data-industry="telecommunications">📞 Tel</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content: Map + News Panel -->
+    <main class="map-dashboard">
+        <div id="fraud-map-primary" class="fraud-map-primary"></div>
+
+        <!-- News Panel (Right Side) -->
+        <aside class="news-panel" id="news-panel">
+            <button class="news-panel-toggle" id="news-panel-toggle" onclick="toggleNewsPanel()">
+                <span id="news-panel-toggle-icon">&#9654;</span>
+            </button>
+
+            <div class="news-panel-content">
+                <!-- Panel Header -->
+                <div class="news-panel-header">
+                    <h3>Fraud News</h3>
+                    <span class="news-count-badge" id="news-count-badge">0</span>
+                </div>
+
+                <!-- Industry Filter Chips (Multi-select) -->
+                <div class="news-panel-filters">
+                    <div class="news-filter-chips" id="news-filter-chips">
+                        <button class="news-filter-chip active" data-industry="all">All</button>
+                        <button class="news-filter-chip" data-industry="financial_services">💰 Finance</button>
+                        <button class="news-filter-chip" data-industry="healthcare">🏥 Healthcare</button>
+                        <button class="news-filter-chip" data-industry="cryptocurrency">₿ Crypto</button>
+                        <button class="news-filter-chip" data-industry="government">🏛️ Gov</button>
+                        <button class="news-filter-chip" data-industry="technology">💻 Tech</button>
+                        <button class="news-filter-chip" data-industry="retail_ecommerce">🛒 Retail</button>
+                        <button class="news-filter-chip" data-industry="real_estate">🏠 RE</button>
+                        <button class="news-filter-chip" data-industry="telecommunications">📞 Tel</button>
+                    </div>
+                </div>
+
+                <!-- News List -->
+                <div class="news-panel-list" id="news-panel-list">
+                    <div class="panel-loading"><div class="spinner"></div> Loading news...</div>
+                </div>
+
+                <!-- Panel Footer Stats -->
+                <div class="news-panel-footer">
+                    <span id="news-panel-stats">Loading...</span>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Hidden panels for phishing/global (legacy support) -->
+    <div id="phishing-feed" style="display: none;"></div>
+    <div id="gdelt-news" style="display: none;"></div>
+
+    <!-- Map Legend -->
+    <div class="map-legend">
+        <div class="legend-item"><span class="legend-dot cat-general"></span> General</div>
+        <div class="legend-item"><span class="legend-dot cat-alerts"></span> Alerts</div>
+        <div class="legend-item"><span class="legend-dot cat-financial"></span> Financial</div>
+        <div class="legend-item"><span class="legend-dot cat-law_enforcement"></span> Law Enforcement</div>
+        <div class="legend-item"><span class="legend-dot cat-cybersecurity"></span> Cybersecurity</div>
+        <div class="legend-stats">
+            <span id="marker-count">0 locations</span>
+            <span id="news-count">0 reports</span>
+        </div>
+    </div>
+
+    <!-- State News Panel Overlay -->
+    <div id="state-news-overlay" class="state-news-overlay" style="display: none;" onclick="closeStateNewsPanel()"></div>
+
+    <!-- State News Panel (Click) -->
+    <div id="state-news-panel" class="state-news-panel" style="display: none;">
+        <div class="state-news-header">
+            <div>
+                <h2 id="state-news-title">State Fraud News</h2>
+                <p id="state-news-subtitle">Loading...</p>
+            </div>
+            <button class="state-news-close" onclick="closeStateNewsPanel()">&times;</button>
+        </div>
+        <div class="state-news-body" id="state-news-body">
+            <!-- Populated by JS -->
+        </div>
+    </div>
+
+    <!-- Government Funding Impact Section - HIDDEN -->
+    <section class="funding-impact-section" style="display: none;">
+        <div class="section-header">
+            <h2>Government Funding Impact</h2>
+            <div class="section-controls">
+                <span class="data-source">
+                    Sources:
+                    <a href="https://usaspending.gov" target="_blank">USASpending.gov</a> |
+                    <a href="https://www.ftc.gov/reports/consumer-sentinel-network-data-book-2024" target="_blank">FTC Consumer Sentinel</a>
+                </span>
+                <button onclick="refreshFundingImpact()" class="refresh-btn">Refresh</button>
+            </div>
+        </div>
+
+        <div class="funding-impact-content">
+            <div id="funding-impact-map" class="funding-impact-map">
+                <div class="panel-loading"><div class="spinner"></div> Loading impact data...</div>
+            </div>
+
+            <aside id="funding-impact-stats" class="funding-impact-sidebar">
+                <div class="panel-loading"><div class="spinner"></div> Loading...</div>
+            </aside>
+        </div>
+
+        <!-- Charts Row: Trend + Top States -->
+        <div class="funding-charts-row">
+            <div class="chart-container">
+                <h4>5-Year Fraud Loss Trend</h4>
+                <canvas id="fraud-trend-chart"></canvas>
+            </div>
+            <div class="chart-container">
+                <h4>Top 5 States by Fraud Losses</h4>
+                <canvas id="top-states-donut"></canvas>
+            </div>
+        </div>
+
+        <div class="funding-impact-formula">
+            <span class="formula-label">Calculation:</span>
+            <code>(Fraud Losses / Federal Funding) x 100 = Impact %</code>
+        </div>
+    </section>
+
+    <!-- State Detail Modal - HIDDEN -->
+    <div id="state-detail-modal" class="state-modal-overlay" style="display: none;" onclick="closeStateModal(event)">
+        <div class="state-modal-content" onclick="event.stopPropagation()">
+            <button class="modal-close" onclick="closeStateModal()">&times;</button>
+            <h2 id="modal-state-name">State Name</h2>
+            <div class="modal-body">
+                <div class="modal-chart-section">
+                    <h4>Funding vs Fraud Losses</h4>
+                    <canvas id="state-bar-chart"></canvas>
+                </div>
+                <div class="modal-chart-section">
+                    <h4>Fraud by Category</h4>
+                    <canvas id="state-category-chart"></canvas>
+                </div>
+                <div class="modal-stats-section" id="modal-state-stats">
+                    <!-- Stats populated by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scam Radar FAB - HIDDEN -->
+    <div id="scam-radar-fab" class="scam-radar-fab" style="display: none;" onclick="toggleScamRadar()">
+        <span class="fab-icon">🛡️</span>
+        <span class="fab-label">Check URL</span>
+    </div>
+
+    <!-- Scam Radar Panel - HIDDEN -->
+    <div id="scam-radar-panel" class="scam-radar-panel" style="display: none;">
+        <div class="scam-radar-header">
+            <h3>Scam Radar</h3>
+            <button class="scam-radar-close" onclick="toggleScamRadar()">&times;</button>
+        </div>
+        <div class="scam-radar-body">
+            <p class="scam-radar-description">Paste a URL, email, or text message to check for scams.</p>
+            <textarea id="scam-check-input" placeholder="Paste URL, email content, or SMS text here..." rows="4"></textarea>
+            <button id="scam-check-btn" class="scam-check-btn" onclick="checkScamInput()">
+                Analyze for Threats
+            </button>
+            <div id="scam-results" class="scam-results"></div>
+        </div>
+    </div>
+
+    <!-- Location Consent Modal - HIDDEN -->
+    <div id="location-consent-modal" class="location-modal-overlay" style="display: none;">
+        <div class="location-modal-content">
+            <div class="location-modal-icon">📍</div>
+            <h3>Enable Personalized Alerts</h3>
+            <p>Allow Fraud Monitor to access your location to show fraud alerts happening near you.</p>
+            <div class="location-modal-benefits">
+                <div class="benefit-item">
+                    <span class="benefit-icon">🔔</span>
+                    <span>Get alerts for scams in your area</span>
+                </div>
+                <div class="benefit-item">
+                    <span class="benefit-icon">🗺️</span>
+                    <span>Map focuses on your region</span>
+                </div>
+                <div class="benefit-item">
+                    <span class="benefit-icon">🔒</span>
+                    <span>Your location is never stored</span>
+                </div>
+            </div>
+            <div class="location-modal-buttons">
+                <button class="location-btn location-btn-allow" onclick="handleLocationConsent('allow')">
+                    Allow Location
+                </button>
+                <button class="location-btn location-btn-deny" onclick="handleLocationConsent('deny')">
+                    Use Approximate Location
+                </button>
+                <button class="location-btn location-btn-skip" onclick="handleLocationConsent('skip')">
+                    Skip for Now
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="dashboard-footer">
+        <p>Data sources:
+            <a href="https://www.ftc.gov/consumer-alerts" target="_blank">FTC</a> |
+            <a href="https://www.sec.gov/" target="_blank">SEC</a> |
+            <a href="https://openphish.com/" target="_blank">OpenPhish</a> |
+            <a href="https://gdeltproject.org/" target="_blank">GDELT</a> |
+            <a href="https://usaspending.gov" target="_blank">USASpending</a>
+        </p>
+        <p>Updates every 5 minutes. For informational purposes only.</p>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="js/constants.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/classifier.js"></script>
+    <script src="js/state-aggregator.js"></script>
+    <script src="js/map-controls.js"></script>
+    <script>
+        // ============================================
+        // Main Application Logic
+        // ============================================
+
+        async function initDashboard() {
+            // Initialize the primary map
+            initPrimaryFraudMap('fraud-map-primary');
+
+            // Initialize map controls (view/metric toggle, industry filters)
+            initMapControls();
+
+            // Load and render initial data
+            await refreshAllData();
+
+            // Set up periodic refresh
+            setInterval(refreshAllData, CONFIG.REFRESH_INTERVAL);
+        }
+
+        async function refreshAllData() {
+            updateTimestamp();
+
+            // Fetch all data in parallel
+            const [newsData, phishingData, gdeltData] = await Promise.allSettled([
+                fetchAllRSSFeeds(),
+                fetchOpenPhish(),
+                fetchGDELTFraudNews()
+            ]);
+
+            // Cache and render news on map (PRIMARY)
+            if (newsData.status === 'fulfilled') {
+                cacheNewsData(newsData.value);
+
+                // Render choropleth visualization with classified data
+                refreshMapVisualization();
+
+                // Render news panel (right sidebar)
+                renderNewsPanelList(newsData.value);
+            } else {
+                console.error('Failed to load news feeds');
+                const container = document.getElementById('news-panel-list');
+                if (container) container.innerHTML = '<div class="panel-error">Failed to load news feeds</div>';
+            }
+
+            // Render Phishing Feed
+            if (phishingData.status === 'fulfilled') {
+                renderPhishingPanel(phishingData.value);
+                if (phishingData.value.urls) {
+                    phishingUrlCache = new Set(phishingData.value.urls.map(u => u.toLowerCase()));
+                }
+            } else {
+                document.getElementById('phishing-feed').innerHTML = renderError('Failed to load phishing data');
+            }
+
+            // Render GDELT
+            if (gdeltData.status === 'fulfilled') {
+                renderGDELTPanel(gdeltData.value);
+            } else {
+                document.getElementById('gdelt-news').innerHTML = renderError('Failed to load global news');
+            }
+
+            updateTimestamp();
+        }
+
+        // Sidebar toggle
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const icon = document.getElementById('sidebar-toggle-icon');
+            sidebar.classList.toggle('collapsed');
+            icon.textContent = sidebar.classList.contains('collapsed') ? '\u00ab' : '\u00bb';
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', initDashboard);
+    </script>
+</body>
+</html>
