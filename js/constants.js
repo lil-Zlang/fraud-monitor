@@ -418,8 +418,9 @@ const CONFIG = {
     },
 
     // NewsAPI.org Configuration (free tier: 100 requests/day)
+    // API key loaded from config.local.js (not committed to repo)
     NEWSAPI: {
-        API_KEY: '0706ff5d72f54b988911a8276e0f734d',
+        API_KEY: (typeof LOCAL_CONFIG !== 'undefined' && LOCAL_CONFIG.NEWSAPI_KEY) || '',
         BASE_URL: 'https://newsapi.org/v2/everything',
         QUERIES: ['fraud', 'scam', 'ponzi scheme', 'wire fraud', 'identity theft'],
         PAGE_SIZE: 20,

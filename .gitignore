@@ -1,3 +1,6 @@
+# Local config with API keys
+js/config.local.js
+
 # OS files
 .DS_Store
 Thumbs.db
